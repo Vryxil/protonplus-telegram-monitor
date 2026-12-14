@@ -1,0 +1,40 @@
+
+name: Telegram connection test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  telegram-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+
+    steps:
+      - name: Send Telegram test message
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "$TELEGRAM_BOT_TOKEN" || -z "$TELEGRAM_CHAT_ID" ]]; then
+            echo "::error::Telegram Secrets are missing."
+            exit 1
+          fi
+
+          response="$(curl --silent --show-error --fail-with-body \
+            --connect-timeout 10 --max-time 30 \
+            --request POST \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=✅ ProtonPlus Monitor: conexión con Telegram correcta. El bot está preparado para notificar nuevas versiones estables." \
+            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage")"
+
+          if ! jq -e '.ok == true and (.result.message_id | type == "number")' <<< "$response" >/dev/null; then
+            echo "::error::Telegram did not confirm the message."
+            exit 1
+          fi
+
+          echo "Telegram confirmed the test message."
